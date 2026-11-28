@@ -74,7 +74,7 @@ return function(utf8)
 
   local function utf8symbollen(byte)
     return not byte and 0 or (byte < 0x80 and 1) or (byte >= 0xF0 and 4) or (byte >= 0xE0 and 3) or (byte >= 0xC0 and 2) or
-    1
+        1
   end
 
   local head_table = utf8.config.int32array(256)
@@ -538,15 +538,8 @@ n < 0: n more scans backwards
 
   utf8.charpattern = utf8charpattern
   utf8.offset = utf8offset
-  if _VERSION == 'Lua 5.3' then
-    local utf8_53 = require "utf8"
-    utf8.codes = utf8_53.codes
-    utf8.codepoint = utf8_53.codepoint
-    utf8.len53 = utf8_53.len
-  else
-    utf8.codes = utf8codes
-    utf8.codepoint = utf8unicode
-  end
+  utf8.codes = utf8codes
+  utf8.codepoint = utf8unicode
 
   return utf8
 end

@@ -1,7 +1,5 @@
 local loaded_modules = {}
 
-local ffi_enabled, ffi = pcall(require, "ffi")
-
 local utf8 = {
   config = {},
   default = {
@@ -14,11 +12,7 @@ local utf8 = {
     }),
     locale = nil,
     int32array = function(size)
-      if ffi_enabled then
-        return ffi.new("uint32_t[?]", size + 1)
-      else
-        return {}
-      end
+      return {}
     end,
     conversion = {
       uc_lc = nil,
