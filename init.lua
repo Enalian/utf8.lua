@@ -1,17 +1,17 @@
-local module_path = ...
-module_path = module_path:match("^(.-)init$") or (module_path .. '.')
+local BASE_DIR = "my_addon/utf8/"
+local loaded_modules = {}
 
-local ffi_enabled, ffi = pcall(require, 'ffi')
+local ffi_enabled, ffi = pcall(require, "ffi")
 
 local utf8 = {
   config = {},
   default = {
     debug = nil,
-    logger = io.write,
-    loadstring = (loadstring or load),
+    logger = function(...) print(...) end,
+    loadstring = CompileString or (loadstring or load),
     unpack = (unpack or table.unpack),
-    cache = setmetatable({},{
-        __mode = 'kv'
+    cache = setmetatable({}, {
+      __mode = "kv"
     }),
     locale = nil,
     int32array = function(size)
@@ -37,28 +37,43 @@ local utf8 = {
   util = {},
 }
 
+local function ToLuaPath(name)
+  local rel = name:gsub("%.", "/")
+  if not rel:match("%.lua$") then
+    rel = rel .. ".lua"
+  end
+  return BASE_DIR .. rel
+end
+
 function utf8:require(name)
-  local full_module_path = module_path .. name
-  if package.loaded[full_module_path] then
-    return package.loaded[full_module_path]
+  local full_path = ToLuaPath(name)
+  if loaded_modules[full_path] ~= nil then
+    return loaded_modules[full_path]
   end
 
-  local mod = require(full_module_path)
-  if type(mod) == 'function' then
-    mod = mod(self)
-    package.loaded[full_module_path] = mod
+  if SERVER then
+    AddCSLuaFile(full_path)
   end
+
+  local mod = include(full_path)
+  if type(mod) == "function" then
+    mod = mod(self)
+  end
+
+  loaded_modules[full_path] = mod
   return mod
 end
 
 function utf8:init()
   for k, v in pairs(self.default) do
-    self.config[k] = self.config[k] or v
+    if self.config[k] == nil then
+      self.config[k] = v
+    end
   end
 
-  self:require "util"
-  self:require "primitives.init"
-  self:require "functions.lua53"
+  self:require("util")
+  self:require("primitives.init")
+  self:require("functions.lua53")
 
   return self
 end

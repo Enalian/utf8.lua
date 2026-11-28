@@ -1,109 +1,110 @@
 return function(utf8)
+  local cl = utf8:require "charclass.compiletime.builder"
 
-local cl = utf8:require "charclass.compiletime.builder"
+  local next = utf8.util.next
 
-local next = utf8.util.next
+  local token = 1
 
-local token = 1
+  local function parse(str, c, bs, ctx)
+    local tttt = token
+    token = token + 1
 
-local function parse(str, c, bs, ctx)
-  local tttt = token
-  token = token + 1
+    local class
+    local nbs = bs
 
-  local class
-  local nbs = bs
-  utf8.debug("cc_parse", tttt, str, c, nbs, next(str, nbs))
-
-  if c == '%' then
-    c, nbs = next(str, bs)
-    if c == '' then
-      error("malformed pattern (ends with '%')")
-    end
-    local _c = utf8.raw.lower(c)
-    local matched
-    if _c == 'a' then
-      matched = ('alpha')
-    elseif _c == 'c' then
-      matched = ('cntrl')
-    elseif _c == 'd' then
-      matched = ('digit')
-    elseif _c == 'g' then
-      matched = ('graph')
-    elseif _c == 'l' then
-      matched = ('lower')
-    elseif _c == 'p' then
-      matched = ('punct')
-    elseif _c == 's' then
-      matched = ('space')
-    elseif _c == 'u' then
-      matched = ('upper')
-    elseif _c == 'w' then
-      matched = ('alnum')
-    elseif _c == 'x' then
-      matched = ('xdigit')
+    if isfunction(utf8.debug) then
+      utf8.debug("cc_parse", tttt, str, c, nbs, next(str, nbs))
     end
 
-    if matched then
-      if _c ~= c then
-        class = cl.new():without_classes(matched)
-      else
-        class = cl.new():with_classes(matched)
+    if c == '%' then
+      c, nbs = next(str, bs)
+      if c == '' then
+        error("malformed pattern (ends with '%')")
       end
-    elseif _c == 'z' then
-      class = cl.new():with_codes(0)
-      if _c ~= c then
-        class = class:invert()
+      local _c = utf8.raw.lower(c)
+      local matched
+      if _c == 'a' then
+        matched = ('alpha')
+      elseif _c == 'c' then
+        matched = ('cntrl')
+      elseif _c == 'd' then
+        matched = ('digit')
+      elseif _c == 'g' then
+        matched = ('graph')
+      elseif _c == 'l' then
+        matched = ('lower')
+      elseif _c == 'p' then
+        matched = ('punct')
+      elseif _c == 's' then
+        matched = ('space')
+      elseif _c == 'u' then
+        matched = ('upper')
+      elseif _c == 'w' then
+        matched = ('alnum')
+      elseif _c == 'x' then
+        matched = ('xdigit')
       end
-    else
-      class = cl.new():with_codes(c)
-    end
-  elseif c == '[' and not ctx.internal then
-    local old_internal = ctx.internal
-    ctx.internal = true
-    class = cl.new()
-    local firstletter = true
-    while true do
-      local prev_nbs = nbs
-      c, nbs = next(str, nbs)
-      utf8.debug("next", tttt, c, nbs)
-      if c == '^' and firstletter then
-        class:invert()
-        local nc, nnbs = next(str, nbs)
-        if nc == ']' then
-          class:with_codes(nc)
-          nbs = nnbs
-        end
-      elseif c == ']' then
-        if firstletter then
-          class:with_codes(c)
+
+      if matched then
+        if _c ~= c then
+          class = cl.new():without_classes(matched)
         else
-          utf8.debug('] on pos', tttt, nbs)
-          break
+          class = cl.new():with_classes(matched)
         end
-      elseif c == '' then
-        error "malformed pattern (missing ']')"
+      elseif _c == 'z' then
+        class = cl.new():with_codes(0)
+        if _c ~= c then
+          class = class:invert()
+        end
       else
-        local sub_class, skip = utf8.regex.compiletime.charclass.parse(str, c, nbs, ctx)
-        nbs = prev_nbs + skip
-        utf8.debug("include", tttt, bs, prev_nbs, nbs, skip)
-        class:include(sub_class)
+        class = cl.new():with_codes(c)
       end
-      firstletter = false
+    elseif c == '[' and not ctx.internal then
+      local old_internal = ctx.internal
+      ctx.internal = true
+      class = cl.new()
+      local firstletter = true
+      while true do
+        local prev_nbs = nbs
+        c, nbs = next(str, nbs)
+        if isfunction(utf8.debug) then utf8.debug("next", tttt, c, nbs) end
+        if c == '^' and firstletter then
+          class:invert()
+          local nc, nnbs = next(str, nbs)
+          if nc == ']' then
+            class:with_codes(nc)
+            nbs = nnbs
+          end
+        elseif c == ']' then
+          if firstletter then
+            class:with_codes(c)
+          else
+            if isfunction(utf8.debug) then utf8.debug('] on pos', tttt, nbs) end
+            break
+          end
+        elseif c == '' then
+          error "malformed pattern (missing ']')"
+        else
+          local sub_class, skip = utf8.regex.compiletime.charclass.parse(str, c, nbs, ctx)
+          nbs = prev_nbs + skip
+          if isfunction(utf8.debug) then utf8.debug("include", tttt, bs, prev_nbs, nbs, skip) end
+          class:include(sub_class)
+        end
+        firstletter = false
+      end
+      ctx.internal = old_internal
+    elseif c == '.' then
+      if not ctx.internal then
+        class = cl.new():invert()
+      else
+        class = cl.new():with_codes(c)
+      end
     end
-    ctx.internal = old_internal
-  elseif c == '.' then
-    if not ctx.internal then
-      class = cl.new():invert()
-    else
-      class = cl.new():with_codes(c)
-    end
+
+    return class, utf8.next(str, nbs) - bs
   end
 
-  return class, utf8.next(str, nbs) - bs
-end
-
-return parse
-
+  return parse
 end
 
 --[[

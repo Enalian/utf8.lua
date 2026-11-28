@@ -1,12 +1,11 @@
 return function(utf8)
+  local utf8unicode = utf8.byte
+  local sub = utf8.raw.sub
 
-local utf8unicode = utf8.byte
-local sub = utf8.raw.sub
-
-local matchers = {
-  star = function(class, name)
-    local class_name = 'class' .. name
-    return [[
+  local matchers = {
+    star = function(class, name)
+      local class_name = 'class' .. name
+      return [[
   local ]] .. class_name .. [[ = ]] .. class .. [[
 
   add(function(ctx) -- star
@@ -28,10 +27,10 @@ local matchers = {
     end
   end)
 ]]
-  end,
-  minus = function(class, name)
-    local class_name = 'class' .. name
-    return [[
+    end,
+    minus = function(class, name)
+      local class_name = 'class' .. name
+      return [[
   local ]] .. class_name .. [[ = ]] .. class .. [[
 
   add(function(ctx) -- minus
@@ -55,10 +54,10 @@ local matchers = {
     until not match
   end)
 ]]
-  end,
-  question = function(class, name)
-    local class_name = 'class' .. name
-    return [[
+    end,
+    question = function(class, name)
+      local class_name = 'class' .. name
+      return [[
   local ]] .. class_name .. [[ = ]] .. class .. [[
 
   add(function(ctx) -- question
@@ -74,9 +73,9 @@ local matchers = {
     return ctx:get_function()(ctx)
   end)
 ]]
-  end,
-  capture_start = function(number)
-    return [[
+    end,
+    capture_start = function(number)
+      return [[
   add(function(ctx)
     ctx.modified = true
     -- debug(ctx, 'capture_start', ']] .. tostring(number) .. [[')
@@ -85,9 +84,9 @@ local matchers = {
     return ctx:get_function()(ctx)
   end)
 ]]
-  end,
-  capture_finish = function(number)
-    return [[
+    end,
+    capture_finish = function(number)
+      return [[
   add(function(ctx)
     ctx.modified = true
     -- debug(ctx, 'capture_finish', ']] .. tostring(number) .. [[')
@@ -110,9 +109,9 @@ local matchers = {
     return ctx:get_function()(ctx)
   end)
 ]]
-  end,
-  capture_position = function(number)
-    return [[
+    end,
+    capture_position = function(number)
+      return [[
   add(function(ctx)
     ctx.modified = true
     -- debug(ctx, 'capture_position', ']] .. tostring(number) .. [[')
@@ -121,9 +120,9 @@ local matchers = {
     return ctx:get_function()(ctx)
   end)
 ]]
-  end,
-  capture = function(number)
-    return [[
+    end,
+    capture = function(number)
+      return [[
   add(function(ctx)
     -- debug(ctx, 'capture', ']] .. tostring(number) .. [[')
     local cap = ctx.captures[ ]] .. tostring(number) .. [[ ]
@@ -137,10 +136,10 @@ local matchers = {
 		end
   end)
 ]]
-  end,
-  balancer = function(pair, name)
-    local class_name = 'class' .. name
-    return [[
+    end,
+    balancer = function(pair, name)
+      local class_name = 'class' .. name
+      return [[
 
   add(function(ctx) -- balancer
     local d, b = ]] .. tostring(utf8unicode(pair[1])) .. [[, ]] .. tostring(utf8unicode(pair[2])) .. [[
@@ -162,109 +161,110 @@ local matchers = {
     return ctx:get_function()(ctx)
   end)
 ]]
-  end,
-  simple = utf8:require("modifier.compiletime.simple").simple,
-}
+    end,
+    simple = utf8:require("modifier.compiletime.simple").simple,
+  }
 
-local next = utf8.util.next
+  local next = utf8.util.next
 
-local function parse(regex, c, bs, ctx)
-  local functions, nbs = nil, bs
-  if c == '%' then
-    c, nbs = next(regex, bs)
-    utf8.debug("next", c, bs)
-    if c == '' then
-      error("malformed pattern (ends with '%')")
-    end
-    if utf8.raw.find('123456789', c, 1, true) then
-      functions = { matchers.capture(tonumber(c)) }
-      nbs = utf8.next(regex, nbs)
-    elseif c == 'b' then
-      local d, b
-      d, nbs = next(regex, nbs)
-      b, nbs = next(regex, nbs)
-      assert(d ~= '' and b ~= '', "unbalanced pattern")
-      functions = { matchers.balancer({d, b}, tostring(bs)) }
-      nbs = utf8.next(regex, nbs)
-    end
+  local function parse(regex, c, bs, ctx)
+    local functions, nbs = nil, bs
+    if c == '%' then
+      c, nbs = next(regex, bs)
+      if isfunction(utf8.debug) then
+        utf8.debug("next", c, bs)
+      end
+      if c == '' then
+        error("malformed pattern (ends with '%')")
+      end
+      if utf8.raw.find('123456789', c, 1, true) then
+        functions = { matchers.capture(tonumber(c)) }
+        nbs = utf8.next(regex, nbs)
+      elseif c == 'b' then
+        local d, b
+        d, nbs = next(regex, nbs)
+        b, nbs = next(regex, nbs)
+        assert(d ~= '' and b ~= '', "unbalanced pattern")
+        functions = { matchers.balancer({ d, b }, tostring(bs)) }
+        nbs = utf8.next(regex, nbs)
+      end
 
-    if functions and ctx.prev_class then
-      table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
-    end
-  elseif c == '*' and ctx.prev_class then
-    functions = {
-      matchers.star(
-        ctx.prev_class,
-        tostring(bs)
-      )
-    }
-    nbs = bs + 1
-  elseif c == '+' and ctx.prev_class then
-    functions = {
-      matchers.simple(
-        ctx.prev_class,
-        tostring(bs)
-      ),
-      matchers.star(
-        ctx.prev_class,
-        tostring(bs)
-      )
-    }
-    nbs = bs + 1
-  elseif c == '-' and ctx.prev_class then
-    functions = {
-      matchers.minus(
-        ctx.prev_class,
-        tostring(bs)
-      )
-    }
-    nbs = bs + 1
-  elseif c == '?' and ctx.prev_class then
-    functions = {
-      matchers.question(
-        ctx.prev_class,
-        tostring(bs)
-      )
-    }
-    nbs = bs + 1
-  elseif c == '(' then
-    ctx.capture = ctx.capture or {balance = 0, id = 0}
-    ctx.capture.id = ctx.capture.id + 1
-    local nc = next(regex, nbs)
-    if nc == ')' then
-      functions = {matchers.capture_position(ctx.capture.id)}
-      nbs = bs + 2
-    else
-      ctx.capture.balance = ctx.capture.balance + 1
-      functions = {matchers.capture_start(ctx.capture.id)}
+      if functions and ctx.prev_class then
+        table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
+      end
+    elseif c == '*' and ctx.prev_class then
+      functions = {
+        matchers.star(
+          ctx.prev_class,
+          tostring(bs)
+        )
+      }
+      nbs = bs + 1
+    elseif c == '+' and ctx.prev_class then
+      functions = {
+        matchers.simple(
+          ctx.prev_class,
+          tostring(bs)
+        ),
+        matchers.star(
+          ctx.prev_class,
+          tostring(bs)
+        )
+      }
+      nbs = bs + 1
+    elseif c == '-' and ctx.prev_class then
+      functions = {
+        matchers.minus(
+          ctx.prev_class,
+          tostring(bs)
+        )
+      }
+      nbs = bs + 1
+    elseif c == '?' and ctx.prev_class then
+      functions = {
+        matchers.question(
+          ctx.prev_class,
+          tostring(bs)
+        )
+      }
+      nbs = bs + 1
+    elseif c == '(' then
+      ctx.capture = ctx.capture or { balance = 0, id = 0 }
+      ctx.capture.id = ctx.capture.id + 1
+      local nc = next(regex, nbs)
+      if nc == ')' then
+        functions = { matchers.capture_position(ctx.capture.id) }
+        nbs = bs + 2
+      else
+        ctx.capture.balance = ctx.capture.balance + 1
+        functions = { matchers.capture_start(ctx.capture.id) }
+        nbs = bs + 1
+      end
+      if ctx.prev_class then
+        table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
+      end
+    elseif c == ')' then
+      ctx.capture = ctx.capture or { balance = 0, id = 0 }
+      functions = { matchers.capture_finish(ctx.capture.id) }
+
+      ctx.capture.balance = ctx.capture.balance - 1
+      assert(ctx.capture.balance >= 0, 'invalid capture: "(" missing')
+
+      if ctx.prev_class then
+        table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
+      end
       nbs = bs + 1
     end
-    if ctx.prev_class then
-      table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
-    end
-  elseif c == ')' then
-    ctx.capture = ctx.capture or {balance = 0, id = 0}
-    functions = { matchers.capture_finish(ctx.capture.id) }
 
-    ctx.capture.balance = ctx.capture.balance - 1
-    assert(ctx.capture.balance >= 0, 'invalid capture: "(" missing')
-
-    if ctx.prev_class then
-      table.insert(functions, 1, matchers.simple(ctx.prev_class, tostring(bs)))
-    end
-    nbs = bs + 1
+    return functions, nbs - bs
   end
 
-  return functions, nbs - bs
-end
+  local function check(ctx)
+    if ctx.capture then assert(ctx.capture.balance == 0, 'invalid capture: ")" missing') end
+  end
 
-local function check(ctx)
-  if ctx.capture then assert(ctx.capture.balance == 0, 'invalid capture: ")" missing') end
-end
-
-return {
-  parse = parse,
-  check = check,
-}
-
+  return {
+    parse = parse,
+    check = check,
+  }
 end
