@@ -4,7 +4,7 @@ pure-lua 5.3 regex library for Lua 5.3, Lua 5.1, LuaJIT
 
 This library provides simple way to add UTF-8 support into your application.
 
-Adaptation for Garry's Mod Lua by [Enalian](https://github.com/Enalian).
+Adaptation for GLua by [Enalian](https://github.com/Enalian).
 
 #### Example:
 
