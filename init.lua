@@ -1,4 +1,3 @@
-local BASE_DIR = "my_addon/utf8/"
 local loaded_modules = {}
 
 local ffi_enabled, ffi = pcall(require, "ffi")
@@ -24,7 +23,8 @@ local utf8 = {
     conversion = {
       uc_lc = nil,
       lc_uc = nil
-    }
+    },
+    base_dir = ""
   },
   regex = {
     compiletime = {
@@ -37,16 +37,16 @@ local utf8 = {
   util = {},
 }
 
-local function ToLuaPath(name)
+local function ToLuaPath(name, base_dir)
   local rel = name:gsub("%.", "/")
   if not rel:match("%.lua$") then
     rel = rel .. ".lua"
   end
-  return BASE_DIR .. rel
+  return (base_dir or "") .. rel
 end
 
 function utf8:require(name)
-  local full_path = ToLuaPath(name)
+  local full_path = ToLuaPath(name, self.config.base_dir)
   if loaded_modules[full_path] ~= nil then
     return loaded_modules[full_path]
   end
