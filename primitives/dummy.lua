@@ -501,7 +501,8 @@ n < 0: n more scans backwards
   end
 
   local function utf8upper(s)
-    return utf8replace(s, utf8.config.conversion.lc_uc)
+    local str = utf8replace(s, utf8.config.conversion.lc_uc)
+    return str:upper()
   end
 
   if utf8.config.conversion.lc_uc then
@@ -509,7 +510,8 @@ n < 0: n more scans backwards
   end
 
   local function utf8lower(s)
-    return utf8replace(s, utf8.config.conversion.uc_lc)
+    local str = utf8replace(s, utf8.config.conversion.uc_lc)
+    return str:lower()
   end
 
   if utf8.config.conversion.uc_lc then
